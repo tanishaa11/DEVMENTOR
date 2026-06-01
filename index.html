@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DevMentor AI — Your Sarcastic Coding Buddy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,300&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #080c10;
+  --bg2:      #0d1117;
+  --bg3:      #161b22;
+  --bg4:      #1c2331;
+  --green:    #3ddc84;
+  --green2:   #1a7a46;
+  --amber:    #f0a500;
+  --blue:     #58a6ff;
+  --red:      #ff6b6b;
+  --text:     #e6edf3;
+  --muted:    #7d8590;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.13);
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-ui:   'Outfit', sans-serif;
+  --radius:    8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100dvh;
+}
+
+/* scanline overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 999;
+}
+
+/* ── Header ── */
+header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .75rem 1.25rem;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  gap: 1rem;
+}
+.header-left { display: flex; align-items: center; gap: .75rem; }
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; box-shadow: 0 0 8px var(--green); }
+  50%      { opacity: .6; box-shadow: 0 0 3px var(--green); }
+}
+.app-title {
+  font-family: var(--font-mono);
+  font-size: .85rem;
+  font-weight: 700;
+  color: var(--green);
+  letter-spacing: .05em;
+}
+.app-title span { color: var(--muted); font-weight: 300; }
+.header-badge {
+  font-family: var(--font-mono);
+  font-size: .65rem;
+  padding: .2rem .6rem;
+  border: 1px solid var(--green2);
+  border-radius: 4px;
+  color: var(--green);
+  letter-spacing: .08em;
+}
+.header-right {
+  display: flex; align-items: center; gap: .75rem;
+}
+.model-tag {
+  font-family: var(--font-mono);
+  font-size: .65rem;
+  color: var(--muted);
+  letter-spacing: .06em;
+}
+.clear-btn {
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  padding: .3rem .75rem;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all .2s;
+  letter-spacing: .05em;
+}
+.clear-btn:hover { border-color: var(--red); color: var(--red); }
+
+/* ── Suggestion chips ── */
+.chips-wrap {
+  flex-shrink: 0;
+  display: flex;
+  gap: .5rem;
+  padding: .6rem 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+}
+.chips-wrap::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  padding: .3rem .85rem;
+  border: 1px solid var(--border2);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+  letter-spacing: .03em;
+}
+.chip:hover { border-color: var(--blue); color: var(--blue); background: rgba(88,166,255,0.06); }
+
+/* ── Messages ── */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  scroll-behavior: smooth;
+}
+.messages::-webkit-scrollbar { width: 4px; }
+.messages::-webkit-scrollbar-track { background: transparent; }
+.messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+/* ── Message row ── */
+.msg-row {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  animation: msgIn .3s ease forwards;
+  opacity: 0;
+}
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.msg-row.user { flex-direction: row-reverse; }
+
+.avatar {
+  flex-shrink: 0;
+  width: 32px; height: 32px;
+  border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.avatar.ai  { background: var(--bg3); border: 1px solid var(--green2); color: var(--green); }
+.avatar.usr { background: var(--bg3); border: 1px solid var(--border2); color: var(--blue); }
+
+.bubble {
+  max-width: min(72%, 620px);
+  padding: .85rem 1.1rem;
+  border-radius: var(--radius);
+  line-height: 1.75;
+  font-size: .9rem;
+  position: relative;
+}
+.msg-row.ai   .bubble {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-top-left-radius: 2px;
+  color: var(--text);
+}
+.msg-row.user .bubble {
+  background: var(--bg4);
+  border: 1px solid var(--border2);
+  border-top-right-radius: 2px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: .8rem;
+}
+
+/* code blocks inside bubbles */
+.bubble pre {
+  margin: .75rem 0;
+  padding: .85rem 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: .78rem;
+  line-height: 1.6;
+  color: var(--green);
+}
+.bubble code {
+  font-family: var(--font-mono);
+  font-size: .82em;
+  padding: .1em .35em;
+  background: rgba(255,255,255,0.06);
+  border-radius: 3px;
+  color: var(--amber);
+}
+.bubble pre code {
+  background: transparent;
+  padding: 0;
+  color: var(--green);
+}
+.bubble strong { color: var(--amber); font-weight: 600; }
+.bubble em { color: var(--blue); font-style: normal; font-weight: 300; }
+
+.msg-meta {
+  font-family: var(--font-mono);
+  font-size: .6rem;
+  color: var(--muted);
+  margin-top: .35rem;
+  padding: 0 .25rem;
+  letter-spacing: .04em;
+}
+.msg-row.user .msg-meta { text-align: right; }
+
+/* typing indicator */
+.typing-dots {
+  display: flex; gap: 4px; align-items: center;
+  padding: .2rem 0;
+}
+.typing-dots span {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: dotBounce .9s ease-in-out infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes dotBounce {
+  0%,80%,100% { transform: translateY(0); opacity: .4; }
+  40%          { transform: translateY(-6px); opacity: 1; }
+}
+
+/* ── Welcome / empty state ── */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 1rem;
+  text-align: center;
+  padding: 2rem;
+  opacity: 0;
+  animation: msgIn .5s .1s forwards;
+}
+.welcome-icon {
+  font-size: 2.5rem;
+  font-family: var(--font-mono);
+  color: var(--green);
+  line-height: 1;
+  text-shadow: 0 0 30px var(--green);
+}
+.welcome h2 {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -.01em;
+}
+.welcome p {
+  font-size: .9rem;
+  color: var(--muted);
+  max-width: 380px;
+  line-height: 1.7;
+  font-weight: 300;
+}
+.welcome-note {
+  font-family: var(--font-mono);
+  font-size: .68rem;
+  color: var(--green2);
+  letter-spacing: .05em;
+  padding: .4rem .9rem;
+  border: 1px solid var(--green2);
+  border-radius: 4px;
+}
+
+/* ── Input bar ── */
+.input-area {
+  flex-shrink: 0;
+  padding: .85rem 1.25rem 1rem;
+  background: var(--bg2);
+  border-top: 1px solid var(--border);
+}
+.input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: .75rem;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  padding: .6rem .6rem .6rem 1rem;
+  transition: border-color .2s;
+}
+.input-row:focus-within { border-color: var(--green2); }
+#userInput {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: .82rem;
+  line-height: 1.6;
+  resize: none;
+  max-height: 140px;
+  min-height: 22px;
+  padding: .15rem 0;
+}
+#userInput::placeholder { color: var(--muted); }
+.send-btn {
+  flex-shrink: 0;
+  width: 36px; height: 36px;
+  border-radius: 6px;
+  border: none;
+  background: var(--green);
+  color: var(--bg);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+  font-size: 1rem;
+}
+.send-btn:hover:not(:disabled) { background: #5fefaa; transform: scale(1.05); }
+.send-btn:disabled { background: var(--bg4); color: var(--muted); cursor: not-allowed; transform: none; }
+.input-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: .5rem;
+  padding: 0 .25rem;
+}
+.input-hint {
+  font-family: var(--font-mono);
+  font-size: .62rem;
+  color: var(--muted);
+  letter-spacing: .04em;
+}
+#charCount {
+  font-family: var(--font-mono);
+  font-size: .62rem;
+  color: var(--muted);
+}
+
+/* ── How-to-connect banner ── */
+.api-banner {
+  margin: 0 1.25rem .75rem;
+  padding: .65rem 1rem;
+  background: rgba(240,165,0,0.07);
+  border: 1px solid rgba(240,165,0,0.25);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-size: .78rem;
+  color: var(--amber);
+  flex-wrap: wrap;
+}
+.api-banner strong { font-weight: 600; }
+.api-banner code {
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  background: rgba(240,165,0,0.12);
+  padding: .1rem .4rem;
+  border-radius: 3px;
+  color: var(--amber);
+}
+.banner-close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--amber);
+  cursor: pointer;
+  font-size: .9rem;
+  opacity: .6;
+  flex-shrink: 0;
+}
+.banner-close:hover { opacity: 1; }
+
+@media (max-width: 520px) {
+  .header-right .model-tag { display: none; }
+  .bubble { max-width: 88%; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="header-left">
+    <div class="status-dot"></div>
+    <span class="app-title">DevMentor<span>.ai</span></span>
+    <span class="header-badge">BETA</span>
+  </div>
+  <div class="header-right">
+    <span class="model-tag" id="modelTag">gemini-2.0-flash · live</span>
+    <button class="clear-btn" onclick="clearChat()">clear_chat()</button>
+  </div>
+</header>
+
+<!-- Suggestion chips -->
+<div class="chips-wrap" id="chips">
+  <button class="chip" onclick="sendChip(this)">What is a REST API?</button>
+  <button class="chip" onclick="sendChip(this)">Explain async/await</button>
+  <button class="chip" onclick="sendChip(this)">How does React work?</button>
+  <button class="chip" onclick="sendChip(this)">What is a database?</button>
+  <button class="chip" onclick="sendChip(this)">Explain Git in simple terms</button>
+  <button class="chip" onclick="sendChip(this)">What is an API key?</button>
+  <button class="chip" onclick="sendChip(this)">How do I deploy my site?</button>
+</div>
+
+<!-- API banner -->
+<div class="api-banner" id="apiBanner">
+  <span>⚡</span>
+  <span><strong>Demo mode.</strong> To connect real AI, replace <code>getMockResponse()</code> with a <code>fetch()</code> call to the Claude or OpenAI API. <a href="https://console.anthropic.com" target="_blank" style="color:var(--amber);text-underline-offset:3px">Get a key →</a></span>
+  <button class="banner-close" onclick="document.getElementById('apiBanner').remove()">✕</button>
+</div>
+
+<!-- Messages -->
+<div class="messages" id="messages">
+  <div class="welcome" id="welcome">
+    <div class="welcome-icon">&gt;_</div>
+    <h2>DevMentor AI online.</h2>
+    <p>Your sarcastic coding mentor is ready. Ask anything about web development — I'll explain it clearly, roast you gently, and occasionally be genuinely helpful.</p>
+    <span class="welcome-note">// running in demo mode — no API key needed</span>
+  </div>
+</div>
+
+<!-- Input -->
+<div class="input-area">
+  <div class="input-row">
+    <textarea id="userInput" rows="1" placeholder="Ask me anything about code..." maxlength="800"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Send (Enter)">
+      &#9654;
+    </button>
+  </div>
+  <div class="input-footer">
+    <span class="input-hint">Enter ↵ to send &nbsp;·&nbsp; Shift+Enter for newline</span>
+    <span id="charCount">0 / 800</span>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────
+const messagesEl = document.getElementById('messages');
+const inputEl    = document.getElementById('userInput');
+const sendBtn    = document.getElementById('sendBtn');
+const welcomeEl  = document.getElementById('welcome');
+let history = [];
+let isTyping = false;
+
+// ── Mock responses ─────────────────────────────────────────
+const mockResponses = {
+  "rest api": `**Great question.** A REST API is basically a waiter between your frontend and your database.\n\nYour browser (the customer) sends a request:\n\n<pre>GET /api/users/42</pre>\n\nThe server (the kitchen) looks it up and returns:\n\n<pre>{ "id": 42, "name": "Your Name", "email": "you@dev.io" }</pre>\n\nREST uses **HTTP methods** to say what you want to do:\n- <code>GET</code> → fetch data\n- <code>POST</code> → create something\n- <code>PUT/PATCH</code> → update something\n- <code>DELETE</code> → destroy it (responsibly)\n\nThink of it as a contract: you send a predictable request, you get a predictable response. *Predictability* is the whole point. Most of the internet runs on this. Now go build one.`,
+
+  "async": `Ah, async/await — the thing that trips up every beginner. Let me fix that for you.\n\n**The problem:** JavaScript is single-threaded. Fetching data from a server takes time. Without async, your code just... freezes waiting.\n\n**The old painful way (callbacks):**\n<pre>getData(function(result) {\n  process(result, function(output) {\n    // callback hell. don't do this.\n  });\n});</pre>\n\n**The modern clean way:**\n<pre>async function loadUser() {\n  const res   = await fetch('/api/user/1');\n  const user  = await res.json();\n  console.log(user.name); // "Your Name"\n}\n\nloadUser();</pre>\n\n<code>async</code> marks a function as asynchronous. <code>await</code> says "pause here until this promise resolves." That's it. Genuinely, that's it. Wrap it in <code>try/catch</code> to handle errors and you're dangerous.`,
+
+  "react": `React is a JavaScript library for building UIs out of **components** — reusable chunks of HTML + logic.\n\nHere's the mental model: instead of one giant HTML file, you build small lego bricks:\n\n<pre>function Button({ label, onClick }) {\n  return (\n    &lt;button onClick={onClick}&gt;\n      {label}\n    &lt;/button&gt;\n  );\n}\n\n// Use it anywhere:\n&lt;Button label="Click me" onClick={handleClick} /&gt;</pre>\n\nThe magic is **state** — when data changes, React re-renders only what needs to update:\n\n<pre>const [count, setCount] = React.useState(0);\n\n&lt;button onClick={() =&gt; setCount(count + 1)}&gt;\n  Clicked {count} times\n&lt;/button&gt;</pre>\n\nReact doesn't touch the whole page — it surgically updates just the changed part. That's why it's fast. *Build something with it. Reading about React is 10% as useful as writing React.*`,
+
+  "database": `A database is just an organised place to store data that survives after your server restarts. Your JavaScript variables don't.\n\n**Two main types you'll use:**\n\n**SQL (relational) — like PostgreSQL:**\n<pre>SELECT * FROM users\nWHERE city = 'Bareilly'\nORDER BY name ASC;</pre>\nData lives in tables with rows and columns. Structured, consistent, great for relationships between data.\n\n**NoSQL — like MongoDB:**\n<pre>{ "_id": "abc123",\n  "name": "Your Name",\n  "skills": ["React", "Node", "AI"] }</pre>\nData lives in flexible JSON documents. Great when your data shape changes a lot.\n\n**Which to learn first?** PostgreSQL. SQL is everywhere, it forces you to think about data structure, and employers expect it. MongoDB is easier to start but teaches bad habits. *You've been warned.*`,
+
+  "git": `Git is a time machine for your code. Done something catastrophic? Git lets you go back.\n\nThe four commands you'll use 90% of the time:\n\n<pre># 1. See what changed\ngit status\n\n# 2. Stage your changes\ngit add .\n\n# 3. Save a snapshot\ngit commit -m "feat: add login page"\n\n# 4. Push to GitHub\ngit push origin main</pre>\n\n**The mental model:** think of commits as save points in a video game. Each one is a named checkpoint you can return to. GitHub is just cloud storage for those save points.\n\nOne rule: **commit often, with useful messages.** "fix stuff" tells your future self nothing. "fix: handle null user on dashboard load" is a gift. *Start using Git today, even on solo projects. Future you will thank me.*`,
+
+  "api key": `An API key is basically a **password that identifies your app** to a service.\n\nWhen you call the Claude or OpenAI API, you include your key with every request:\n\n<pre>fetch('https://api.anthropic.com/v1/messages', {\n  headers: {\n    'x-api-key': 'sk-ant-your-key-here',\n    'Content-Type': 'application/json'\n  },\n  // ...\n});</pre>\n\nThe API server checks the key → knows who you are → charges your account for usage.\n\n**Critical rules:**\n- **Never** put your API key directly in frontend code — users can steal it\n- Store it in a <code>.env</code> file and add that file to <code>.gitignore</code>\n- On the server side only, use <code>process.env.API_KEY</code>\n\nTo get a real Claude API key: visit <strong>console.anthropic.com</strong>, sign up, and grab your key from the dashboard. They have a free tier. *Go get one.*`,
+
+  "deploy": `Deploying means putting your site on a real server so the world can access it — not just localhost:3000.\n\n**For a static HTML/CSS/JS site (like this one):**\n<pre># Option 1: Netlify (drag and drop!)\n# Just drag your folder to netlify.com/drop\n\n# Option 2: Vercel via CLI\nnpm install -g vercel\nvercel\n# Answer 3 questions. Done. Seriously.</pre>\n\n**For a Next.js / React app:**\n1. Push your code to GitHub\n2. Go to vercel.com → "New Project"\n3. Import your GitHub repo\n4. Click Deploy\n\nYou get a live URL like <code>yourapp.vercel.app</code> in under 2 minutes. Every push to main auto-deploys. **Free forever** for personal projects.\n\nOne thing people forget: set your environment variables (API keys etc.) in the Vercel dashboard under Project Settings → Environment Variables. *Never push your .env file to GitHub.*`,
+};
+
+function getResponse(text) {
+  const t = text.toLowerCase();
+  if (t.includes('rest') || t.includes('api ') || t.includes('endpoint')) return mockResponses["rest api"];
+  if (t.includes('async') || t.includes('await') || t.includes('promise') || t.includes('fetch')) return mockResponses["async"];
+  if (t.includes('react') || t.includes('component') || t.includes('state') || t.includes('hook')) return mockResponses["react"];
+  if (t.includes('database') || t.includes('sql') || t.includes('postgres') || t.includes('mongo')) return mockResponses["database"];
+  if (t.includes('git') || t.includes('github') || t.includes('commit') || t.includes('push')) return mockResponses["git"];
+  if (t.includes('api key') || t.includes('apikey') || t.includes('secret') || t.includes('env')) return mockResponses["api key"];
+  if (t.includes('deploy') || t.includes('vercel') || t.includes('netlify') || t.includes('host') || t.includes('live')) return mockResponses["deploy"];
+
+  // Fallbacks with personality
+  const fallbacks = [
+    `Hmm. That's an interesting question that I, a demo AI with a hardcoded brain, cannot fully answer.\n\n**But here's what I can tell you:** connect a real Claude or OpenAI API key and I'll handle literally anything you throw at me.\n\nIn the meantime, try asking about: **REST APIs**, **async/await**, **React**, **databases**, **Git**, **API keys**, or **deployment**. Those I've actually studied for.`,
+    `I'm running in demo mode — my knowledge is limited to about 7 topics. Which is, admittedly, fewer than a decent Wikipedia article.\n\n**Things I actually know:**\n- REST APIs\n- Async/await\n- React basics\n- Databases (SQL vs NoSQL)\n- Git\n- API keys\n- Deployment\n\nOnce you wire in a real API key, I'll know *everything*. Well. Most things.`,
+    `Bold question. Unfortunately, demo-me only knows the greatest hits of web development.\n\nTry: *"What is a REST API?"* or *"Explain async/await"* or *"How does React work?"* — those I can actually answer without embarrassing myself.\n\n**To unlock full AI mode:** replace the <code>getMockResponse()</code> function with a real API call. The code is ready. You just need a key.`,
+  ];
+  return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+}
+
+// ── DOM helpers ────────────────────────────────────────────
+function formatText(raw) {
+  return raw
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/<pre>([\s\S]*?)<\/pre>/g, (_, c) => `<pre><code>${c.trim()}</code></pre>`)
+    .replace(/\n/g, '<br/>');
+}
+
+function timestamp() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function appendMessage(role, content, animate = true) {
+  if (welcomeEl && welcomeEl.parentNode) welcomeEl.remove();
+
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+  if (!animate) row.style.animation = 'none';
+
+  const isAI = role === 'ai';
+  row.innerHTML = `
+    <div class="avatar ${isAI ? 'ai' : 'usr'}">${isAI ? 'AI' : 'YOU'}</div>
+    <div>
+      <div class="bubble">${isAI ? formatText(content) : escapeHtml(content)}</div>
+      <div class="msg-meta">${timestamp()}</div>
+    </div>
+  `;
+  messagesEl.appendChild(row);
+  scrollBottom();
+  return row;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showTyping() {
+  if (welcomeEl && welcomeEl.parentNode) welcomeEl.remove();
+  const row = document.createElement('div');
+  row.className = 'msg-row ai';
+  row.id = 'typingRow';
+  row.innerHTML = `
+    <div class="avatar ai">AI</div>
+    <div>
+      <div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+    </div>
+  `;
+  messagesEl.appendChild(row);
+  scrollBottom();
+}
+
+function removeTyping() {
+  const el = document.getElementById('typingRow');
+  if (el) el.remove();
+}
+
+function scrollBottom() {
+  messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: 'smooth' });
+}
+
+// ── CONFIG — paste your Gemini key here ───────────────────
+const GEMINI_KEY = 'AQ.Ab8RN6I9gMeuWThUIiFv2ene0CZHV05pd7FNfKDPITNqasbJ5w';
+const USE_MOCK = !GEMINI_KEY || GEMINI_KEY === 'AQ.Ab8RN6I9gMeuWThUIiFv2ene0CZHV05pd7FNfKDPITNqasbJ5w';
+// ── Send logic ─────────────────────────────────────────────
+async function sendMessage(text) {
+  const msg = (text || inputEl.value).trim();
+  if (!msg || isTyping) return;
+
+  isTyping = true;
+  sendBtn.disabled = true;
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  document.getElementById('charCount').textContent = '0 / 800';
+
+  appendMessage('user', msg);
+  history.push({ role: 'user', content: msg });
+
+  showTyping();
+
+  try {
+    let response;
+
+    if (USE_MOCK) {
+      // Demo mode — no API key needed
+      await sleep(700 + Math.random() * 600);
+      response = getResponse(msg);
+    } else {
+      // Live Gemini API
+      const contents = history.map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }]
+      }));
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: 'You are DevMentor — a witty, slightly sarcastic coding mentor who genuinely wants to help. Explain web development concepts clearly, always include short code examples, and gently roast the user when they ask something very basic. Keep responses concise and readable. Use **bold** for key terms and backticks for `code`.' }]
+            },
+            contents,
+            generationConfig: { maxOutputTokens: 800, temperature: 0.7 }
+          })
+        }
+      );
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const msg = err?.error?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+
+      const data = await res.json();
+      response = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!response) throw new Error('Empty response from Gemini.');
+    }
+
+    removeTyping();
+    appendMessage('ai', response);
+    history.push({ role: 'assistant', content: response });
+
+  } catch (err) {
+    removeTyping();
+    const errMsg = `**Oops — something went wrong.** Here's what the API said:\n\n\`${err.message}\`\n\nCommon fixes:\n- Double-check your API key is correct\n- Make sure your key has Gemini API enabled at aistudio.google.com\n- If key is fine, you may have hit the free rate limit — wait a minute and try again`;
+    appendMessage('ai', errMsg);
+    console.error('DevMentor API error:', err);
+  } finally {
+    // Always unlock input — no more frozen chat
+    isTyping = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function sendChip(btn) {
+  sendMessage(btn.textContent);
+}
+
+function clearChat() {
+  history = [];
+  messagesEl.innerHTML = '';
+  const w = document.createElement('div');
+  w.className = 'welcome';
+  w.id = 'welcome';
+  w.innerHTML = `
+    <div class="welcome-icon">&gt;_</div>
+    <h2>Chat cleared.</h2>
+    <p>Ready for your next question. Try not to ask the same ones — I have a memory, even if it's mocked.</p>
+    <span class="welcome-note">// history wiped · demo mode active</span>
+  `;
+  messagesEl.appendChild(w);
+  // re-animate
+  requestAnimationFrame(() => w.style.opacity = '0');
+  setTimeout(() => w.style.animation = 'msgIn .4s forwards', 10);
+}
+
+// ── Input events ───────────────────────────────────────────
+// ── Auto-update UI based on key status ────────────────────
+if (USE_MOCK) {
+  document.getElementById('modelTag').textContent = 'mock-v1 · demo mode';
+} else {
+  document.getElementById('modelTag').textContent = 'gemini-2.0-flash · live';
+  const banner = document.getElementById('apiBanner');
+  if (banner) banner.remove();
+}
+
+inputEl.addEventListener('input', () => {
+  // Auto-grow
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px';
+  document.getElementById('charCount').textContent = `${inputEl.value.length} / 800`;
+});
+
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+</script>
+</body>
+</html>
